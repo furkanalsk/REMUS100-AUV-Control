@@ -1,0 +1,108 @@
+<mujoco model="remus100_wb">
+  <!--
+  REMUS 100 - W = B, K_prop = 0, xg = yg = 0
+  The equations of motion (Prestero, 6-DOF) are solved in Python with RK4; this model provides the 3-D scene,
+  the vehicle geometry, the fin motion and the visualization. The hull pose and fin angles are set at every
+  step from the computed state.
+  Colours:  stern planes (delta_s) YELLOW,  rudders (delta_r) ORANGE.
+  -->
+  <compiler angle="degree" meshdir="meshes" autolimits="true"/>
+  <option timestep="0.005" gravity="0 0 0"/>
+  <visual>
+    <global offwidth="1280" offheight="720"/>
+    <quality shadowsize="2048"/>
+    <headlight ambient="0.35 0.35 0.38" diffuse="0.6 0.6 0.6"/>
+    <rgba haze="0.05 0.25 0.35 1"/>
+    <map znear="0.01" zfar="400" haze="0.6"/>
+  </visual>
+
+  <asset>
+    <texture name="sky"  type="skybox" builtin="gradient" rgb1="0.15 0.45 0.6" rgb2="0.0 0.06 0.12" width="512" height="512"/>
+    <texture name="sand" type="2d" builtin="checker" rgb1="0.56 0.51 0.39" rgb2="0.50 0.45 0.34" width="512" height="512"/>
+    <material name="sand"   texture="sand" texrepeat="60 60"/>
+    <material name="black"  rgba="0.10 0.10 0.10 1" specular="0.4" shininess="0.6"/>
+    <material name="hull"   rgba="0.82 0.84 0.86 1" specular="0.5" shininess="0.7"/>
+    <material name="white"  rgba="0.94 0.94 0.94 1" specular="0.5" shininess="0.7"/>
+    <material name="red"    rgba="0.80 0.12 0.12 1" specular="0.5" shininess="0.8"/>
+    <material name="dark"   rgba="0.15 0.15 0.16 1" specular="0.3" shininess="0.4"/>
+    <material name="fin_ds" rgba="1.00 0.90 0.00 1" specular="0.6" shininess="0.8" emission="0.25"/>
+    <material name="fin_dr" rgba="1.00 0.45 0.00 1" specular="0.6" shininess="0.8" emission="0.25"/>
+    <material name="pole"   rgba="0.9 0.9 0.9 0.7"/>
+    <mesh name="hull_nose" file="hull_nose.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="hull_mid"  file="hull_mid.stl"  scale="0.001 0.001 0.001"/>
+    <mesh name="hull_tail" file="hull_tail.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="hull_cone" file="hull_cone.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="dvl"       file="dvl.stl"       scale="0.001 0.001 0.001"/>
+    <mesh name="sidescan"  file="sidescan.stl"  scale="0.001 0.001 0.001"/>
+    <mesh name="handles"   file="handles.stl"   scale="0.001 0.001 0.001"/>
+    <mesh name="sail"      file="sail.stl"      scale="0.001 0.001 0.001"/>
+    <mesh name="fin"       file="fin.stl"       scale="0.001 0.001 0.001"/>
+    <mesh name="propeller" file="propeller.stl" scale="0.001 0.001 0.001"/>
+  </asset>
+
+  <default>
+    <default class="visual">
+      <geom type="mesh" contype="0" conaffinity="0" group="2" density="0"/>
+    </default>
+    <default class="fin">
+      <joint type="hinge" axis="0 0 -1" range="-13.6 13.6" limited="true"/>
+    </default>
+    <default class="marker">
+      <geom contype="0" conaffinity="0" group="1" material="pole"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light name="sun" pos="0 0 40" dir="0 0 -1" diffuse="0.8 0.85 0.9" castshadow="true"/>
+    <geom name="seabed" type="plane" size="500 500 0.1" pos="0 0 -20" material="sand"/>
+    <geom name="surface" type="plane" size="500 500 0.1" pos="0 0 0" zaxis="0 0 -1"
+          rgba="0.3 0.6 0.8 0.25" contype="0" conaffinity="0"/>
+    <!-- reference poles: every 10 m, from the seabed to the surface; orange bands at 5 m and 10 m depth -->
+    <replicate count="40" offset="10 0 0">
+      <geom class="marker" type="cylinder" pos="0 3 -10" size="0.03 10"/>
+      <geom class="marker" type="box" pos="0 3 -5"  size="0.08 0.08 0.04" rgba="1 0.5 0 0.9"/>
+      <geom class="marker" type="box" pos="0 3 -10" size="0.08 0.08 0.04" rgba="1 0.5 0 0.9"/>
+    </replicate>
+
+    <body name="remus100" pos="0 0 -5">
+      <freejoint name="root"/>
+      <inertial pos="0 0 -0.0196" mass="30.48" diaginertia="0.177 3.45 3.45"/>
+      <geom class="visual" mesh="hull_nose" material="black"/>
+      <geom class="visual" mesh="hull_mid"  material="hull"/>
+      <geom class="visual" mesh="hull_tail" material="white"/>
+      <geom class="visual" mesh="hull_cone" material="black"/>
+      <geom class="visual" mesh="dvl"       material="red"/>
+      <geom class="visual" mesh="sidescan"  material="dark"/>
+      <geom class="visual" mesh="handles"   material="dark"/>
+      <geom class="visual" mesh="sail"      material="dark"/>
+
+      <!-- rudders (delta_r): ORANGE -->
+      <body name="fin_upper" pos="-0.638 0 0.04602">
+        <inertial pos="0 0 0.04" mass="0.01" diaginertia="2e-5 2e-5 1e-5"/>
+        <joint name="rudder_upper" class="fin"/>
+        <geom class="visual" mesh="fin" material="fin_dr"/>
+      </body>
+      <body name="fin_lower" pos="-0.638 0 -0.04602" euler="180 0 0">
+        <inertial pos="0 0 0.04" mass="0.01" diaginertia="2e-5 2e-5 1e-5"/>
+        <joint name="rudder_lower" class="fin"/>
+        <geom class="visual" mesh="fin" material="fin_dr"/>
+      </body>
+      <!-- stern planes (delta_s): YELLOW -->
+      <body name="fin_port" pos="-0.638 0.04602 0" euler="-90 0 0">
+        <inertial pos="0 0 0.04" mass="0.01" diaginertia="2e-5 2e-5 1e-5"/>
+        <joint name="elevator_port" class="fin"/>
+        <geom class="visual" mesh="fin" material="fin_ds"/>
+      </body>
+      <body name="fin_starboard" pos="-0.638 -0.04602 0" euler="90 0 0">
+        <inertial pos="0 0 0.04" mass="0.01" diaginertia="2e-5 2e-5 1e-5"/>
+        <joint name="elevator_starboard" class="fin"/>
+        <geom class="visual" mesh="fin" material="fin_ds"/>
+      </body>
+      <body name="propeller" pos="-0.7237 0 0">
+        <inertial pos="-0.02 0 0" mass="0.02" diaginertia="1e-5 6e-6 6e-6"/>
+        <joint name="prop_spin" type="hinge" axis="1 0 0"/>
+        <geom class="visual" mesh="propeller" material="black"/>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>
